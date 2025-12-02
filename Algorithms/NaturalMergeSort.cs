@@ -100,7 +100,8 @@ namespace ExternalSortVisualization.Algorithms
                    $"НАЧАЛО РАСПРЕДЕЛЕНИЯ СЕРИЙ\r\n\r\n" +
                    $"Первая серия начинается в файле B\r\n" +
                    $"Первый элемент: {source[0]}\r\n\r\n" +
-                   $"Текущий выходной файл: B");
+                   $"Текущий выходной файл: B",
+                   highlightFile: "Основной файл", highlightIndex: 0);
 
             for (int i = 1; i < source.Count; i++)
             {
@@ -116,7 +117,8 @@ namespace ExternalSortVisualization.Algorithms
                            $"Элемент {source[i]} меньше предыдущего {source[i - 1]}\r\n" +
                            $"Завершена серия {seriesCount - 1}, начинается серия {seriesCount}\r\n\r\n" +
                            $"Новый выходной файл: {(currentOutput == 0 ? "B" : "C")}\r\n\r\n" +
-                           $"Прогресс: {i}/{source.Count} элементов обработано");
+                           $"Прогресс: {i}/{source.Count} элементов обработано",
+                           highlightFile: "Основной файл", highlightIndex: i);
                 }
 
                 if (currentOutput == 0)
@@ -129,7 +131,9 @@ namespace ExternalSortVisualization.Algorithms
                            $"Файл: B\r\n" +
                            $"Серия: {seriesCount}\r\n" +
                            $"Причина: {(i > 0 && source[i] >= source[i - 1] ? "продолжение серии" : "начало новой серии")}\r\n\r\n" +
-                           $"Прогресс: {i + 1}/{source.Count} элементов распределено");
+                           $"Прогресс: {i + 1}/{source.Count} элементов распределено",
+                           highlightFile: "Основной файл", highlightIndex: i,
+                           highlightAuxFile: "Вспомогательный B", highlightAuxIndex: aux1.Count - 1);
                 }
                 else
                 {
@@ -141,7 +145,9 @@ namespace ExternalSortVisualization.Algorithms
                            $"Файл: C\r\n" +
                            $"Серия: {seriesCount}\r\n" +
                            $"Причина: {(i > 0 && source[i] >= source[i - 1] ? "продолжение серии" : "начало новой серии")}\r\n\r\n" +
-                           $"Прогресс: {i + 1}/{source.Count} элементов распределено");
+                           $"Прогресс: {i + 1}/{source.Count} элементов распределено",
+                           highlightFile: "Основной файл", highlightIndex: i,
+                           highlightAuxFile: "Вспомогательный C", highlightAuxIndex: aux2.Count - 1);
                 }
             }
 
@@ -177,7 +183,9 @@ namespace ExternalSortVisualization.Algorithms
                        $"Текущие позиции:\r\n" +
                        $" - Файл B: элемент {i} из {aux1.Count}\r\n" +
                        $" - Файл C: элемент {j} из {aux2.Count}\r\n\r\n" +
-                       $"Цель: слить следующую пару серий в основной файл");
+                       $"Цель: слить следующую пару серий в основной файл",
+                       highlightFile1: "Вспомогательный B", highlightIndex1: i,
+                       highlightFile2: "Вспомогательный C", highlightIndex2: j);
 
                 // Сливаем одну пару серий
                 while (i < aux1.Count || j < aux2.Count)
@@ -186,8 +194,18 @@ namespace ExternalSortVisualization.Algorithms
                     {
                         if (aux1[i] <= aux2[j])
                         {
-                            destination.Add(aux1[i]);
-                            elementsInMerge++;
+                            // Создаем шаг с сравнением
+                            var compInfo = new ComparisonInfo
+                            {
+                                File1Name = "Вспомогательный B",
+                                File1Index = i,
+                                File1Value = aux1[i],
+                                File2Name = "Вспомогательный C",
+                                File2Index = j,
+                                File2Value = aux2[j],
+                                Result = $"Выбран элемент {aux1[i]} из файла B ({aux1[i]} ≤ {aux2[j]})"
+                            };
+
                             AddStep(steps, $"ФАЗА {phase}: ВЫБОР ИЗ B",
                                    destination, aux1, aux2,
                                    $"СРАВНЕНИЕ ЭЛЕМЕНТОВ:\r\n\r\n" +
@@ -197,13 +215,29 @@ namespace ExternalSortVisualization.Algorithms
                                    $"Причина: элемент меньше или равен\r\n\r\n" +
                                    $"Прогресс слияния {mergeCount}:\r\n" +
                                    $" - Слито элементов: {elementsInMerge}\r\n" +
-                                   $" - Всего в основном файле: {destination.Count}");
+                                   $" - Всего в основном файле: {destination.Count}",
+                                   highlightFile1: "Вспомогательный B", highlightIndex1: i,
+                                   highlightFile2: "Вспомогательный C", highlightIndex2: j,
+                                   comparisonInfo: compInfo);
+
+                            destination.Add(aux1[i]);
+                            elementsInMerge++;
                             i++;
                         }
                         else
                         {
-                            destination.Add(aux2[j]);
-                            elementsInMerge++;
+                            // Создаем шаг с сравнением
+                            var compInfo = new ComparisonInfo
+                            {
+                                File1Name = "Вспомогательный B",
+                                File1Index = i,
+                                File1Value = aux1[i],
+                                File2Name = "Вспомогательный C",
+                                File2Index = j,
+                                File2Value = aux2[j],
+                                Result = $"Выбран элемент {aux2[j]} из файла C ({aux2[j]} < {aux1[i]})"
+                            };
+
                             AddStep(steps, $"ФАЗА {phase}: ВЫБОР ИЗ C",
                                    destination, aux1, aux2,
                                    $"СРАВНЕНИЕ ЭЛЕМЕНТОВ:\r\n\r\n" +
@@ -213,14 +247,18 @@ namespace ExternalSortVisualization.Algorithms
                                    $"Причина: элемент меньше\r\n\r\n" +
                                    $"Прогресс слияния {mergeCount}:\r\n" +
                                    $" - Слито элементов: {elementsInMerge}\r\n" +
-                                   $" - Всего в основном файле: {destination.Count}");
+                                   $" - Всего в основном файле: {destination.Count}",
+                                   highlightFile1: "Вспомогательный B", highlightIndex1: i,
+                                   highlightFile2: "Вспомогательный C", highlightIndex2: j,
+                                   comparisonInfo: compInfo);
+
+                            destination.Add(aux2[j]);
+                            elementsInMerge++;
                             j++;
                         }
                     }
                     else if (i < aux1.Count)
                     {
-                        destination.Add(aux1[i]);
-                        elementsInMerge++;
                         AddStep(steps, $"ФАЗА {phase}: КОПИРОВАНИЕ ИЗ B",
                                destination, aux1, aux2,
                                $"КОПИРОВАНИЕ ОСТАТКА СЕРИИ\r\n\r\n" +
@@ -230,13 +268,15 @@ namespace ExternalSortVisualization.Algorithms
                                $"Причина: в файле C больше нет элементов для сравнения\r\n\r\n" +
                                $"Прогресс слияния {mergeCount}:\r\n" +
                                $" - Слито элементов: {elementsInMerge}\r\n" +
-                               $" - Всего в основном файле: {destination.Count}");
+                               $" - Всего в основном файле: {destination.Count}",
+                               highlightFile: "Вспомогательный B", highlightIndex: i);
+
+                        destination.Add(aux1[i]);
+                        elementsInMerge++;
                         i++;
                     }
                     else
                     {
-                        destination.Add(aux2[j]);
-                        elementsInMerge++;
                         AddStep(steps, $"ФАЗА {phase}: КОПИРОВАНИЕ ИЗ C",
                                destination, aux1, aux2,
                                $"КОПИРОВАНИЕ ОСТАТКА СЕРИИ\r\n\r\n" +
@@ -246,7 +286,11 @@ namespace ExternalSortVisualization.Algorithms
                                $"Причина: в файле B больше нет элементов для сравнения\r\n\r\n" +
                                $"Прогресс слияния {mergeCount}:\r\n" +
                                $" - Слито элементов: {elementsInMerge}\r\n" +
-                               $" - Всего в основном файле: {destination.Count}");
+                               $" - Всего в основном файле: {destination.Count}",
+                               highlightFile: "Вспомогательный C", highlightIndex: j);
+
+                        destination.Add(aux2[j]);
+                        elementsInMerge++;
                         j++;
                     }
 
@@ -307,35 +351,59 @@ namespace ExternalSortVisualization.Algorithms
 
         private void AddStep(List<SortStep> steps, string description,
                            List<int> mainFile, List<int> auxFile1, List<int> auxFile2,
-                           string detailedExplanation)
+                           string detailedExplanation,
+                           string highlightFile = null, int highlightIndex = -1,
+                           string highlightAuxFile = null, int highlightAuxIndex = -1,
+                           string highlightFile1 = null, int highlightIndex1 = -1,
+                           string highlightFile2 = null, int highlightIndex2 = -1,
+                           ComparisonInfo comparisonInfo = null)
         {
             var step = new SortStep
             {
                 StepNumber = steps.Count + 1,
                 Description = description,
-                DetailedExplanation = detailedExplanation
+                DetailedExplanation = detailedExplanation,
+                CurrentComparison = comparisonInfo
             };
 
-            step.Files.Add(new FileState
-            {
-                FileName = "Основной файл",
-                Data = new List<int>(mainFile),
-                IsActive = true
-            });
-            step.Files.Add(new FileState
-            {
-                FileName = "Вспомогательный B",
-                Data = new List<int>(auxFile1),
-                IsActive = auxFile1.Count > 0
-            });
-            step.Files.Add(new FileState
-            {
-                FileName = "Вспомогательный C",
-                Data = new List<int>(auxFile2),
-                IsActive = auxFile2.Count > 0
-            });
+            // Основной файл
+            step.Files.Add(CreateFileState("Основной файл", mainFile, true,
+                highlightFile == "Основной файл" ? highlightIndex : -1,
+                highlightFile == "Основной файл" ? "←" : null));
+
+            // Вспомогательный B
+            step.Files.Add(CreateFileState("Вспомогательный B", auxFile1, auxFile1.Count > 0,
+                highlightFile == "Вспомогательный B" ? highlightIndex :
+                highlightAuxFile == "Вспомогательный B" ? highlightAuxIndex :
+                highlightFile1 == "Вспомогательный B" ? highlightIndex1 :
+                highlightFile2 == "Вспомогательный B" ? highlightIndex2 : -1,
+                (highlightFile == "Вспомогательный B" || highlightAuxFile == "Вспомогательный B" ||
+                 highlightFile1 == "Вспомогательный B" || highlightFile2 == "Вспомогательный B") ? "←" : null));
+
+            // Вспомогательный C
+            step.Files.Add(CreateFileState("Вспомогательный C", auxFile2, auxFile2.Count > 0,
+                highlightFile == "Вспомогательный C" ? highlightIndex :
+                highlightAuxFile == "Вспомогательный C" ? highlightAuxIndex :
+                highlightFile1 == "Вспомогательный C" ? highlightIndex1 :
+                highlightFile2 == "Вспомогательный C" ? highlightIndex2 : -1,
+                (highlightFile == "Вспомогательный C" || highlightAuxFile == "Вспомогательный C" ||
+                 highlightFile1 == "Вспомогательный C" || highlightFile2 == "Вспомогательный C") ? "←" : null));
 
             steps.Add(step);
+        }
+
+        private FileState CreateFileState(string name, List<int> data, bool isActive,
+                                        int highlightedIndex = -1, string pointerLabel = null)
+        {
+            return new FileState
+            {
+                FileName = name,
+                Data = new List<int>(data),
+                IsActive = isActive,
+                HighlightedIndex = highlightedIndex,
+                ShowPointer = highlightedIndex >= 0 && !string.IsNullOrEmpty(pointerLabel),
+                PointerLabel = pointerLabel
+            };
         }
 
         public string GetDescription()

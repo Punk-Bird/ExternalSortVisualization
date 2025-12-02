@@ -75,7 +75,8 @@ namespace ExternalSortVisualization.Algorithms
                            $"Текущее состояние файлов:\r\n" +
                            $" - Файл A: {fileA.Count} элементов\r\n" +
                            $" - Файл B: {fileB.Count} элементов\r\n\r\n" +
-                           $"Прогресс: {i + 1}/{source.Count} элементов распределено");
+                           $"Прогресс: {i + 1}/{source.Count} элементов распределено",
+                           highlightFile: "Файл A", highlightIndex: fileA.Count - 1);
                 }
                 else
                 {
@@ -89,7 +90,8 @@ namespace ExternalSortVisualization.Algorithms
                            $"Текущее состояние файлов:\r\n" +
                            $" - Файл A: {fileA.Count} элементов\r\n" +
                            $" - Файл B: {fileB.Count} элементов\r\n\r\n" +
-                           $"Прогресс: {i + 1}/{source.Count} элементов распределено");
+                           $"Прогресс: {i + 1}/{source.Count} элементов распределено",
+                           highlightFile: "Файл B", highlightIndex: fileB.Count - 1);
                 }
             }
 
@@ -172,7 +174,9 @@ namespace ExternalSortVisualization.Algorithms
                        $" - Файл A: элемент {i} из {input1.Count}\r\n" +
                        $" - Файл B: элемент {j} из {input2.Count}\r\n\r\n" +
                        $"Выходной файл: {(outputFile == 0 ? "C" : "D")}\r\n\r\n" +
-                       $"Размер серий для слияния: {runSize}");
+                       $"Размер серий для слияния: {runSize}",
+                       highlightFile1: "Файл A", highlightIndex1: i,
+                       highlightFile2: "Файл B", highlightIndex2: j);
 
                 // Сливаем две серии
                 while ((remainingInRun1 > 0 && i < input1.Count) ||
@@ -181,41 +185,75 @@ namespace ExternalSortVisualization.Algorithms
                     if (remainingInRun1 > 0 && i < input1.Count &&
                         (remainingInRun2 == 0 || j >= input2.Count || input1[i] <= input2[j]))
                     {
-                        AddToOutput(output1, output2, outputFile, input1[i]);
-                        i++;
-                        remainingInRun1--;
-                        elementsInCurrentRun++;
+                        string comparisonResult = j >= input2.Count ? "Файл B пуст" :
+                                                input1[i] <= input2[j] ? $"{input1[i]} ≤ {input2[j]}" : "ошибка логики";
+
+                        var compInfo = new ComparisonInfo
+                        {
+                            File1Name = "Файл A",
+                            File1Index = i,
+                            File1Value = input1[i],
+                            File2Name = "Файл B",
+                            File2Index = j < input2.Count ? j : -1,
+                            File2Value = j < input2.Count ? input2[j] : 0,
+                            Result = $"Выбран элемент {input1[i]} из файла A"
+                        };
 
                         AddStep(steps, $"ВЫБОР ИЗ ФАЙЛА A",
                                input1, input2, output1, output2,
                                $"СРАВНЕНИЕ ЭЛЕМЕНТОВ:\r\n\r\n" +
-                               $" - Файл A[{i - 1}]: {input1[i - 1]}\r\n" +
+                               $" - Файл A[{i}]: {input1[i]}\r\n" +
                                $"{(j < input2.Count ? $" - Файл B[{j}]: {input2[j]}" : " - Файл B: закончился")}\r\n\r\n" +
-                               $"Решение: выбран элемент {input1[i - 1]} из файла A\r\n\r\n" +
-                               $"Причина: {(j >= input2.Count ? "файл B пуст" : input1[i - 1] <= input2[j] ? "элемент меньше или равен" : "ошибка логики")}\r\n\r\n" +
+                               $"Решение: выбран элемент {input1[i]} из файла A\r\n\r\n" +
+                               $"Причина: {comparisonResult}\r\n\r\n" +
                                $"Прогресс слияния {mergeCount}:\r\n" +
                                $" - Слито элементов: {elementsInCurrentRun}\r\n" +
                                $" - Осталось в серии A: {remainingInRun1}\r\n" +
-                               $" - Осталось в серии B: {remainingInRun2}");
+                               $" - Осталось в серии B: {remainingInRun2}",
+                               highlightFile1: "Файл A", highlightIndex1: i,
+                               highlightFile2: "Файл B", highlightIndex2: j,
+                               comparisonInfo: compInfo);
+
+                        AddToOutput(output1, output2, outputFile, input1[i]);
+                        i++;
+                        remainingInRun1--;
+                        elementsInCurrentRun++;
                     }
                     else if (remainingInRun2 > 0 && j < input2.Count)
                     {
-                        AddToOutput(output1, output2, outputFile, input2[j]);
-                        j++;
-                        remainingInRun2--;
-                        elementsInCurrentRun++;
+                        string comparisonResult = i >= input1.Count ? "Файл A пуст" :
+                                                input2[j] < input1[i] ? $"{input2[j]} < {input1[i]}" : "ошибка логики";
+
+                        var compInfo = new ComparisonInfo
+                        {
+                            File1Name = "Файл A",
+                            File1Index = i < input1.Count ? i : -1,
+                            File1Value = i < input1.Count ? input1[i] : 0,
+                            File2Name = "Файл B",
+                            File2Index = j,
+                            File2Value = input2[j],
+                            Result = $"Выбран элемент {input2[j]} из файла B"
+                        };
 
                         AddStep(steps, $"ВЫБОР ИЗ ФАЙЛА B",
                                input1, input2, output1, output2,
                                $"СРАВНЕНИЕ ЭЛЕМЕНТОВ:\r\n\r\n" +
                                $"{(i < input1.Count ? $" - Файл A[{i}]: {input1[i]}" : " - Файл A: закончился")}\r\n" +
-                               $" - Файл B[{j - 1}]: {input2[j - 1]}\r\n\r\n" +
-                               $"Решение: выбран элемент {input2[j - 1]} из файла B\r\n\r\n" +
-                               $"Причина: {(i >= input1.Count ? "файл A пуст" : input2[j - 1] < input1[i] ? "элемент меньше" : "ошибка логики")}\r\n\r\n" +
+                               $" - Файл B[{j}]: {input2[j]}\r\n\r\n" +
+                               $"Решение: выбран элемент {input2[j]} из файла B\r\n\r\n" +
+                               $"Причина: {comparisonResult}\r\n\r\n" +
                                $"Прогресс слияния {mergeCount}:\r\n" +
                                $" - Слито элементов: {elementsInCurrentRun}\r\n" +
                                $" - Осталось в серии A: {remainingInRun1}\r\n" +
-                               $" - Осталось в серии B: {remainingInRun2}");
+                               $" - Осталось в серии B: {remainingInRun2}",
+                               highlightFile1: "Файл A", highlightIndex1: i,
+                               highlightFile2: "Файл B", highlightIndex2: j,
+                               comparisonInfo: compInfo);
+
+                        AddToOutput(output1, output2, outputFile, input2[j]);
+                        j++;
+                        remainingInRun2--;
+                        elementsInCurrentRun++;
                     }
                 }
 
@@ -286,42 +324,52 @@ namespace ExternalSortVisualization.Algorithms
         }
 
         private void AddStep(List<SortStep> steps, string description,
-                           List<int> fileA, List<int> fileB,
-                           List<int> fileC, List<int> fileD, string detailedExplanation)
+                   List<int> fileA, List<int> fileB,
+                   List<int> fileC, List<int> fileD, string detailedExplanation,
+                   string highlightFile = null, int highlightIndex = -1,
+                   string highlightFile1 = null, int highlightIndex1 = -1,
+                   string highlightFile2 = null, int highlightIndex2 = -1,
+                   ComparisonInfo comparisonInfo = null)
         {
             var step = new SortStep
             {
                 StepNumber = steps.Count + 1,
                 Description = description,
-                DetailedExplanation = detailedExplanation
+                DetailedExplanation = detailedExplanation,
+                CurrentComparison = comparisonInfo
             };
 
-            step.Files.Add(new FileState
-            {
-                FileName = "Файл A",
-                Data = new List<int>(fileA),
-                IsActive = fileA.Count > 0
-            });
-            step.Files.Add(new FileState
-            {
-                FileName = "Файл B",
-                Data = new List<int>(fileB),
-                IsActive = fileB.Count > 0
-            });
-            step.Files.Add(new FileState
-            {
-                FileName = "Файл C",
-                Data = new List<int>(fileC),
-                IsActive = fileC.Count > 0
-            });
-            step.Files.Add(new FileState
-            {
-                FileName = "Файл D",
-                Data = new List<int>(fileD),
-                IsActive = fileD.Count > 0
-            });
+            // Добавляем файлы с выделением, если указано
+            step.Files.Add(CreateFileState("Файл A", fileA, fileA.Count > 0,
+                highlightFile == "Файл A" ? highlightIndex :
+                highlightFile1 == "Файл A" ? highlightIndex1 :
+                highlightFile2 == "Файл A" ? highlightIndex2 : -1,
+                highlightFile == "Файл A" || highlightFile1 == "Файл A" || highlightFile2 == "Файл A" ? "←" : null));
+
+            step.Files.Add(CreateFileState("Файл B", fileB, fileB.Count > 0,
+                highlightFile == "Файл B" ? highlightIndex :
+                highlightFile1 == "Файл B" ? highlightIndex1 :
+                highlightFile2 == "Файл B" ? highlightIndex2 : -1,
+                highlightFile == "Файл B" || highlightFile1 == "Файл B" || highlightFile2 == "Файл B" ? "←" : null));
+
+            step.Files.Add(CreateFileState("Файл C", fileC, fileC.Count > 0));
+            step.Files.Add(CreateFileState("Файл D", fileD, fileD.Count > 0));
 
             steps.Add(step);
+        }
+
+        private FileState CreateFileState(string name, List<int> data, bool isActive,
+                                int highlightedIndex = -1, string pointerLabel = null)
+        {
+            return new FileState
+            {
+                FileName = name,
+                Data = new List<int>(data),
+                IsActive = isActive,
+                HighlightedIndex = highlightedIndex,
+                ShowPointer = highlightedIndex >= 0 && !string.IsNullOrEmpty(pointerLabel),
+                PointerLabel = pointerLabel
+            };
         }
 
         public string GetDescription()

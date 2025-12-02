@@ -47,8 +47,8 @@ namespace ExternalSortVisualization.Algorithms
                 AddStep(steps, "ОШИБКА: ПОТЕРЯ ЭЛЕМЕНТОВ",
                        files,
                        $"ОШИБКА АЛГОРИТМА: ПОТЕРЯ ЭЛЕМЕНТОВ\r\n\r\n" +
-                       $"Исходное количество элементов: {data.Count}\r\n" +
-                       $"Финальное количество элементов: {files[0].Count}\r\n" +
+                       $"Исходное количество: {data.Count}\r\n" +
+                       $"Финальное количество: {files[0].Count}\r\n" +
                        $"Потеряно элементов: {data.Count - files[0].Count}\r\n\r\n" +
                        $"Сортировка некорректна!");
             }
@@ -81,6 +81,7 @@ namespace ExternalSortVisualization.Algorithms
                 int fileIndex = i % NumberOfWays;
                 files[fileIndex].Add(source[i]);
 
+                // Создаем шаг с выделением добавленного элемента
                 AddStep(steps, $"РАСПРЕДЕЛЕНИЕ ЭЛЕМЕНТА {i + 1}",
                        files,
                        $"РАСПРЕДЕЛЕНИЕ ЭЛЕМЕНТА {i + 1} ИЗ {source.Count}\r\n\r\n" +
@@ -92,7 +93,8 @@ namespace ExternalSortVisualization.Algorithms
                        $" - Файл 1: {files[0].Count} элементов\r\n" +
                        $" - Файл 2: {files[1].Count} элементов\r\n" +
                        $" - Файл 3: {files[2].Count} элементов\r\n\r\n" +
-                       $"Прогресс: {i + 1}/{source.Count} элементов распределено");
+                       $"Прогресс: {i + 1}/{source.Count} элементов распределено",
+                       highlightedFiles: new Dictionary<int, int> { { fileIndex, files[fileIndex].Count - 1 } });
             }
 
             // Проверяем распределение
@@ -123,10 +125,10 @@ namespace ExternalSortVisualization.Algorithms
             while (true)
             {
                 // Проверяем общее количество элементов перед началом фазы
-                int totalBeforePhase = inputFiles.Sum(f => f.Count) + outputFile.Count;
+                int totalBeforePhase = inputFiles.Sum(f => f.Count);
 
                 AddStep(steps, $"ФАЗА СЛИЯНИЯ {phase} - НАЧАЛО",
-                       files,
+                       CreateFilesState(inputFiles, outputFile),
                        $"ФАЗА СЛИЯНИЯ {phase}: {NumberOfWays}-ПУТЕВОЕ СЛИЯНИЕ\r\n\r\n" +
                        $"Размер серий: {runSize}\r\n\r\n" +
                        $"Принцип работы:\r\n" +
@@ -141,10 +143,11 @@ namespace ExternalSortVisualization.Algorithms
                        $" - Всего элементов: {totalBeforePhase} (должно быть {totalElements})");
 
                 // Очищаем выходной файл для новой фазы
+                int outputFileSizeBefore = outputFile.Count;
                 outputFile.Clear();
 
                 // Выполняем многопутевое слияние
-                PerformMultiWayMerge(inputFiles, outputFile, runSize, steps, phase);
+                PerformMultiWayMerge(inputFiles, outputFile, runSize, steps, phase, totalBeforePhase);
 
                 // Проверяем количество элементов после слияния
                 int totalAfterMerge = outputFile.Count;
@@ -164,17 +167,6 @@ namespace ExternalSortVisualization.Algorithms
                     // Если отсортировано, копируем результат в первый файл
                     files[0].Clear();
                     files[0].AddRange(outputFile);
-
-                    // Проверяем общее количество
-                    if (files[0].Count != totalElements)
-                    {
-                        AddStep(steps, $"ПРЕДУПРЕЖДЕНИЕ: КОЛИЧЕСТВО ЭЛЕМЕНТОВ",
-                               files,
-                               $"СОРТИРОВКА ЗАВЕРШЕНА, НО ЕСТЬ ПРОБЛЕМЫ\r\n\r\n" +
-                               $"Исходное количество: {totalElements}\r\n" +
-                               $"Финальное количество: {files[0].Count}\r\n" +
-                               $"Разница: {Math.Abs(totalElements - files[0].Count)} элементов");
-                    }
                     break;
                 }
 
@@ -187,10 +179,9 @@ namespace ExternalSortVisualization.Algorithms
         }
 
         private void PerformMultiWayMerge(List<List<int>> inputFiles, List<int> outputFile,
-                                        int runSize, List<SortStep> steps, int phase)
+                                        int runSize, List<SortStep> steps, int phase, int totalElements)
         {
             var pointers = new int[NumberOfWays];
-            int totalElements = inputFiles.Sum(f => f.Count);
             int totalMerged = 0;
             int mergeCount = 0;
 
@@ -202,7 +193,8 @@ namespace ExternalSortVisualization.Algorithms
                    $"Начальные позиции указателей:\r\n" +
                    $" - Файл 1: 0/{inputFiles[0].Count}\r\n" +
                    $" - Файл 2: 0/{inputFiles[1].Count}\r\n" +
-                   $" - Файл 3: 0/{inputFiles[2].Count}");
+                   $" - Файл 3: 0/{inputFiles[2].Count}",
+                   pointers: pointers);
 
             while (totalMerged < totalElements)
             {
@@ -216,7 +208,8 @@ namespace ExternalSortVisualization.Algorithms
                        $" - Файл 2: {pointers[1]}/{inputFiles[1].Count}\r\n" +
                        $" - Файл 3: {pointers[2]}/{inputFiles[2].Count}\r\n\r\n" +
                        $"Размер серии для слияния: {runSize}\r\n\r\n" +
-                       $"Уже слито: {totalMerged}/{totalElements} элементов");
+                       $"Уже слито: {totalMerged}/{totalElements} элементов",
+                       pointers: pointers);
 
                 // Сливаем по одной серии из каждого файла
                 int elementsInCurrentMerge = 0;
@@ -226,6 +219,7 @@ namespace ExternalSortVisualization.Algorithms
                 {
                     int? minValue = null;
                     int minFileIndex = -1;
+                    var candidates = new List<(int value, int fileIndex)>();
 
                     // Находим минимальный элемент среди всех файлов в текущих сериях
                     for (int i = 0; i < NumberOfWays; i++)
@@ -234,6 +228,7 @@ namespace ExternalSortVisualization.Algorithms
                             elementsTakenFromFiles[i] < runSize)
                         {
                             int currentValue = inputFiles[i][pointers[i]];
+                            candidates.Add((currentValue, i));
                             if (!minValue.HasValue || currentValue < minValue.Value)
                             {
                                 minValue = currentValue;
@@ -248,25 +243,43 @@ namespace ExternalSortVisualization.Algorithms
                         break;
                     }
 
+                    // Создаем шаг с сравнением кандидатов
+                    string comparisonText = "Рассмотренные элементы:\r\n";
+                    foreach (var candidate in candidates)
+                    {
+                        comparisonText += $" - Файл {candidate.fileIndex + 1}[{pointers[candidate.fileIndex]}]: {candidate.value}\r\n";
+                    }
+                    comparisonText += $"\r\nРешение: выбран элемент {minValue.Value} из файла {minFileIndex + 1}";
+
+                    var compInfo = new ComparisonInfo
+                    {
+                        File1Name = $"Файл {minFileIndex + 1}",
+                        File1Index = pointers[minFileIndex],
+                        File1Value = minValue.Value,
+                        File2Name = "другие файлы",
+                        File2Index = -1,
+                        File2Value = 0,
+                        Result = $"Минимальный элемент: {minValue.Value} из файла {minFileIndex + 1}"
+                    };
+
+                    AddStep(steps, $"ФАЗА {phase}: ВЫБОР ЭЛЕМЕНТА",
+                           CreateFilesState(inputFiles, outputFile),
+                           $"ВЫБОР ЭЛЕМЕНТА {totalMerged + 1} ИЗ {totalElements}\r\n\r\n" +
+                           comparisonText + $"\r\n\r\n" +
+                           $"Текущий прогресс слияния {mergeCount}:\r\n" +
+                           $" - Слито в текущем слиянии: {elementsInCurrentMerge}\r\n" +
+                           $" - Всего слито: {totalMerged}\r\n" +
+                           $" - Выходной файл: {outputFile.Count} элементов",
+                           pointers: pointers,
+                           highlightedFile: minFileIndex,
+                           comparisonInfo: compInfo);
+
                     // Добавляем минимальный элемент в выходной файл
                     outputFile.Add(minValue.Value);
                     pointers[minFileIndex]++;
                     elementsTakenFromFiles[minFileIndex]++;
                     elementsInCurrentMerge++;
                     totalMerged++;
-
-                    AddStep(steps, $"ФАЗА {phase}: ВЫБОР ЭЛЕМЕНТА",
-                           CreateFilesState(inputFiles, outputFile),
-                           $"ВЫБОР ЭЛЕМЕНТА {totalMerged} ИЗ {totalElements}\r\n\r\n" +
-                           $"Выбран элемент: {minValue.Value} из файла {minFileIndex + 1}\r\n\r\n" +
-                           $"Текущий прогресс слияния {mergeCount}:\r\n" +
-                           $" - Слито в текущем слиянии: {elementsInCurrentMerge}\r\n" +
-                           $" - Всего слито: {totalMerged}\r\n" +
-                           $" - Выходной файл: {outputFile.Count} элементов\r\n\r\n" +
-                           $"Позиции указателей:\r\n" +
-                           $" - Файл 1: {pointers[0]}/{inputFiles[0].Count} (взято: {elementsTakenFromFiles[0]})\r\n" +
-                           $" - Файл 2: {pointers[1]}/{inputFiles[1].Count} (взято: {elementsTakenFromFiles[1]})\r\n" +
-                           $" - Файл 3: {pointers[2]}/{inputFiles[2].Count} (взято: {elementsTakenFromFiles[2]})");
                 }
 
                 AddStep(steps, $"ФАЗА {phase}: СЛИЯНИЕ {mergeCount} - ЗАВЕРШЕНИЕ",
@@ -278,7 +291,8 @@ namespace ExternalSortVisualization.Algorithms
                        $"Текущие позиции:\r\n" +
                        $"   * Файл 1: {pointers[0]}/{inputFiles[0].Count}\r\n" +
                        $"   * Файл 2: {pointers[1]}/{inputFiles[1].Count}\r\n" +
-                       $"   * Файл 3: {pointers[2]}/{inputFiles[2].Count}");
+                       $"   * Файл 3: {pointers[2]}/{inputFiles[2].Count}",
+                       pointers: pointers);
             }
 
             AddStep(steps, $"ФАЗА {phase}: ВСЕ СЛИЯНИЯ ЗАВЕРШЕНЫ",
@@ -292,7 +306,8 @@ namespace ExternalSortVisualization.Algorithms
                    $"Финальные позиции:\r\n" +
                    $"   * Файл 1: {pointers[0]}/{inputFiles[0].Count}\r\n" +
                    $"   * Файл 2: {pointers[1]}/{inputFiles[1].Count}\r\n" +
-                   $"   * Файл 3: {pointers[2]}/{inputFiles[2].Count}");
+                   $"   * Файл 3: {pointers[2]}/{inputFiles[2].Count}",
+                   pointers: pointers);
         }
 
         private void PrepareForNextPhase(List<List<int>> inputFiles, List<int> outputFile,
@@ -319,12 +334,10 @@ namespace ExternalSortVisualization.Algorithms
                 inputFiles[fileIndex].Add(outputFile[i]);
             }
 
-            // Очищаем выходной файл для следующей фазы
-            outputFile.Clear();
-
             // Проверяем количество элементов после распределения
             int totalAfterDistribution = inputFiles.Sum(f => f.Count);
 
+            // Создаем шаг с выделением распределяемых элементов
             AddStep(steps, $"ПОДГОТОВКА К ФАЗЕ {phase + 1}",
                    allFiles,
                    $"ПОДГОТОВКА К СЛЕДУЮЩЕЙ ФАЗЕ СЛИЯНИЯ\r\n\r\n" +
@@ -337,8 +350,10 @@ namespace ExternalSortVisualization.Algorithms
                    $"   * Файл 3: {inputFiles[2].Count} элементов (было {oldCounts[2]})\r\n\r\n" +
                    $"Проверка сохранности: {totalAfterDistribution}/{totalBeforeDistribution} элементов\r\n" +
                    $"{(totalAfterDistribution == totalBeforeDistribution ? "✓ Все элементы сохранены" : $"✗ ОШИБКА: потеряно {totalBeforeDistribution - totalAfterDistribution} элементов")}\r\n\r\n" +
-                   $" - Выходной файл очищен\r\n\r\n" +
                    $"Готово к фазе слияния {phase + 1} с размером серий {currentRunSize * NumberOfWays}");
+
+            // Очищаем выходной файл для следующей фазы
+            outputFile.Clear();
         }
 
         private List<List<int>> CreateFilesState(List<List<int>> inputFiles, List<int> outputFile)
@@ -360,23 +375,44 @@ namespace ExternalSortVisualization.Algorithms
         }
 
         private void AddStep(List<SortStep> steps, string description,
-                           List<List<int>> files, string detailedExplanation)
+                           List<List<int>> files, string detailedExplanation,
+                           Dictionary<int, int> highlightedFiles = null,
+                           int[] pointers = null,
+                           int highlightedFile = -1,
+                           ComparisonInfo comparisonInfo = null)
         {
             var step = new SortStep
             {
                 StepNumber = steps.Count + 1,
                 Description = description,
-                DetailedExplanation = detailedExplanation
+                DetailedExplanation = detailedExplanation,
+                CurrentComparison = comparisonInfo
             };
 
             for (int i = 0; i < files.Count - 1; i++)
             {
-                step.Files.Add(new FileState
+                var fileState = new FileState
                 {
                     FileName = $"Файл {i + 1}",
                     Data = new List<int>(files[i]),
                     IsActive = files[i].Count > 0
-                });
+                };
+
+                // Устанавливаем выделение, если указано
+                if (highlightedFiles != null && highlightedFiles.ContainsKey(i))
+                {
+                    fileState.HighlightedIndex = highlightedFiles[i];
+                    fileState.ShowPointer = true;
+                    fileState.PointerLabel = "←";
+                }
+                else if (pointers != null && i < pointers.Length && pointers[i] < files[i].Count)
+                {
+                    fileState.HighlightedIndex = pointers[i];
+                    fileState.ShowPointer = true;
+                    fileState.PointerLabel = highlightedFile == i ? "✓" : "→";
+                }
+
+                step.Files.Add(fileState);
             }
 
             // Последний файл - выходной

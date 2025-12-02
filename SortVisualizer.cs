@@ -14,7 +14,11 @@ namespace ExternalSortVisualization
         private Brush activeBrush = new SolidBrush(Color.LightGreen);
         private Brush inactiveBrush = new SolidBrush(Color.LightGray);
         private Brush textBrush = new SolidBrush(Color.Black);
+        private Brush highlightBrush = new SolidBrush(Color.Yellow);
+        private Brush pointerBrush = new SolidBrush(Color.Red);
         private Pen borderPen = new Pen(Color.Black, 2);
+        private Pen highlightPen = new Pen(Color.Red, 2);
+        private Font pointerFont;
 
         public SortVisualizer()
         {
@@ -23,6 +27,7 @@ namespace ExternalSortVisualization
             dataFont = new Font("Consolas", 11);
             boldFont = new Font("Consolas", 11, FontStyle.Bold);
             smallFont = new Font("Consolas", 9);
+            pointerFont = new Font("Arial", 8, FontStyle.Bold);
         }
 
         public void DisplayStep(SortStep step)
@@ -47,7 +52,13 @@ namespace ExternalSortVisualization
             // Отображаем файлы
             x = 20;
             y += 40;
-            DrawFiles(g, ref x, ref y, 250, 350); // Увеличил высоту файлов
+            DrawFiles(g, ref x, ref y, 250, 350);
+
+            // Если есть информация о сравнении, отображаем её
+            if (currentStep.CurrentComparison != null)
+            {
+                DrawComparisonInfo(g, x, y);
+            }
         }
 
         private void DrawStepHeader(Graphics g, ref int x, ref int y)
@@ -60,6 +71,17 @@ namespace ExternalSortVisualization
             {
                 g.DrawString($"Текущая операция: {currentStep.CurrentOperation}", dataFont, textBrush, x, y);
                 y += 20;
+            }
+
+            // Отображаем информацию о сравнении, если есть
+            if (currentStep.CurrentComparison != null)
+            {
+                g.DrawString($"Сравнение: {currentStep.CurrentComparison.File1Name}[{currentStep.CurrentComparison.File1Index}]={currentStep.CurrentComparison.File1Value} " +
+                            $"и {currentStep.CurrentComparison.File2Name}[{currentStep.CurrentComparison.File2Index}]={currentStep.CurrentComparison.File2Value}",
+                            dataFont, textBrush, x, y);
+                y += 20;
+                g.DrawString($"Результат: {currentStep.CurrentComparison.Result}", dataFont, pointerBrush, x, y);
+                y += 25;
             }
         }
 
@@ -101,7 +123,24 @@ namespace ExternalSortVisualization
 
             for (int i = 0; i < Math.Min(file.Data.Count, maxElements); i++)
             {
-                g.DrawString($"{file.Data[i]}", dataFont, textBrush, x + 15, dataY);
+                // Рисуем элемент
+                int elementX = x + 15;
+                int elementY = dataY;
+
+                // Если этот элемент выделен, рисуем фон
+                if (file.HighlightedIndex == i)
+                {
+                    g.FillRectangle(highlightBrush, elementX - 5, elementY - 2, 35, 20);
+                }
+
+                g.DrawString($"{file.Data[i]}", dataFont, textBrush, elementX, elementY);
+
+                // Если нужно показать указатель для этого элемента
+                if (file.ShowPointer && file.HighlightedIndex == i && !string.IsNullOrEmpty(file.PointerLabel))
+                {
+                    DrawPointer(g, elementX + 40, elementY + 5, file.PointerLabel);
+                }
+
                 dataY += 22;
             }
 
@@ -114,6 +153,42 @@ namespace ExternalSortVisualization
 
             // Отображаем количество элементов
             g.DrawString($"Всего: {file.Data.Count} элементов", smallFont, textBrush, x + 10, y + height - 25);
+        }
+
+        private void DrawPointer(Graphics g, int x, int y, string label)
+        {
+            // Рисуем стрелку
+            Point[] arrowPoints = new Point[]
+            {
+                new Point(x, y),
+                new Point(x + 10, y - 5),
+                new Point(x + 10, y + 5),
+                new Point(x, y)
+            };
+
+            g.FillPolygon(pointerBrush, arrowPoints);
+
+            // Рисуем текст метки
+            g.DrawString(label, pointerFont, pointerBrush, x + 12, y - 8);
+        }
+
+        private void DrawComparisonInfo(Graphics g, int x, int y)
+        {
+            // Рисуем панель с информацией о сравнении
+            int infoX = this.Width - 320;
+            int infoY = 20;
+            int infoWidth = 300;
+            int infoHeight = 80;
+
+            g.FillRectangle(new SolidBrush(Color.LightYellow), infoX, infoY, infoWidth, infoHeight);
+            g.DrawRectangle(new Pen(Color.Orange, 2), infoX, infoY, infoWidth, infoHeight);
+
+            string comparisonText = $"СРАВНЕНИЕ:\n" +
+                                  $"{currentStep.CurrentComparison.File1Name}[{currentStep.CurrentComparison.File1Index}] = {currentStep.CurrentComparison.File1Value}\n" +
+                                  $"{currentStep.CurrentComparison.File2Name}[{currentStep.CurrentComparison.File2Index}] = {currentStep.CurrentComparison.File2Value}\n" +
+                                  $"РЕЗУЛЬТАТ: {currentStep.CurrentComparison.Result}";
+
+            g.DrawString(comparisonText, dataFont, textBrush, infoX + 10, infoY + 10);
         }
     }
 }
